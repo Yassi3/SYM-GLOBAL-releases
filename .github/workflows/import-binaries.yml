@@ -1,0 +1,30 @@
+name: Import binaries to release
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+permissions:
+  contents: write
+  packages: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Extract binaries from GHCR image
+        run: |
+          docker pull ghcr.io/yassi3/sym-global-binaries:latest
+          docker create --name bins ghcr.io/yassi3/sym-global-binaries:latest noop
+          mkdir -p dist
+          docker cp bins:/SYM-GLOBAL-Setup.exe dist/
+          docker cp bins:/SYM-GLOBAL-Portable.exe dist/
+          docker cp bins:/SYM-GLOBAL.apk dist/
+          ls -lh dist
+          sha256sum dist/*
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create latest --repo "$GITHUB_REPOSITORY" --title 'SYM GLOBAL - Derniere version (APK & Windows)' --notes 'Telechargez directement SYM-GLOBAL.apk et les installateurs Windows ci-dessous.'
+          fi
+          gh release upload latest dist/SYM-GLOBAL-Setup.exe dist/SYM-GLOBAL-Portable.exe dist/SYM-GLOBAL.apk --repo "$GITHUB_REPOSITORY" --clobber
