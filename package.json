@@ -1,0 +1,22 @@
+{
+  "name": "sym-global",
+  "version": "3.1.65",
+  "description": "SYM GLOBAL - Windows desktop wrapper",
+  "author": "SYM GLOBAL",
+  "main": "electron/main.cjs",
+  "private": true,
+  "scripts": {
+    "pc:dev": "electron .",
+    "pc:build": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "app-builder-lib": { "semver": "^7.8.6", "minimatch": "^11.0.8" },
+    "@electron/universal": { "minimatch": "^11.0.8" },
+    "tar": "^8.0.2",
+    "unzipper": "^0.12.5"
+  }
+}
