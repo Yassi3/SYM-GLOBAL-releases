@@ -1,0 +1,23 @@
+{
+  "appId": "com.symglobal.desktop",
+  "productName": "SYM GLOBAL",
+  "directories": { "output": "release" },
+  "files": ["electron/**/*", "package.json", "!node_modules/**"],
+  "win": {
+    "target": [
+      { "target": "nsis", "arch": ["x64"] },
+      { "target": "portable", "arch": ["x64"] }
+    ],
+    "icon": "electron/icon.png"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "SYM GLOBAL",
+    "artifactName": "SYM-GLOBAL-Setup-${version}.exe"
+  },
+  "portable": { "artifactName": "SYM-GLOBAL-Portable-${version}.exe" },
+  "npmRebuild": false
+}
