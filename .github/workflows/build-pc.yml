@@ -1,0 +1,66 @@
+name: Build SYM GLOBAL PC
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: PC version (same as APK)
+        required: true
+        default: '3.1.65'
+
+permissions:
+  contents: write
+
+jobs:
+  build-pc:
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch logo 9 icon from live site
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri 'https://sym.bhsshop.store/logo-sym.png' -OutFile 'electron/icon.png'
+          $icon = Get-Item 'electron/icon.png'
+          if ($icon.Length -lt 1000) { throw "Icon too small: $($icon.Length)" }
+          Write-Host "icon.png $($icon.Length) bytes"
+      - name: Set version and install
+        shell: pwsh
+        run: |
+          npm version $env:VERSION --no-git-tag-version --allow-same-version
+          npm install --no-audit --no-fund
+      - name: Build Setup and Portable
+        shell: pwsh
+        run: npx electron-builder --win --x64 --publish never
+      - name: Hashes and sizes
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem 'release/*.exe'
+          if ($files.Count -ne 2) { throw "Expected 2 exe, got $($files.Count)" }
+          foreach ($f in $files) {
+            $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+            Write-Host "$($f.Name) $($f.Length) bytes sha256:$h"
+            "- ``$($f.Name)`` $($f.Length) bytes sha256:``$h``" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          }
+      - name: Publish release pc-<version>
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "pc-$env:VERSION"
+          $setup = "release/SYM-GLOBAL-Setup-$env:VERSION.exe"
+          $portable = "release/SYM-GLOBAL-Portable-$env:VERSION.exe"
+          $notes = "PC Windows $env:VERSION - meme version que APK. Lien stable: https://sym.bhsshop.store/SYM-GLOBAL-PC.exe"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $setup $portable --clobber
+            gh release edit $tag --title "SYM GLOBAL PC $env:VERSION" --notes $notes --latest
+          } else {
+            gh release create $tag $setup $portable --title "SYM GLOBAL PC $env:VERSION" --notes $notes --latest
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Release publish failed' }
