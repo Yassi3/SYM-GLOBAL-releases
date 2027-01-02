@@ -1,6 +1,11 @@
 name: Import binaries to release
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish (APK + PC same version)
+        required: true
+        default: '3.1.69'
   schedule:
     - cron: '17 */6 * * *'
 permissions:
@@ -15,8 +20,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker pull ghcr.io/yassi3/sym-global-binaries:latest
-          docker create --name bins ghcr.io/yassi3/sym-global-binaries:latest noop
+          docker pull ghcr.io/yassinebouhsousse/sym-global-binaries:latest
+          docker create --name bins ghcr.io/yassinebouhsousse/sym-global-binaries:latest noop
           mkdir -p dist
           docker cp bins:/SYM-GLOBAL-Setup.exe dist/
           docker cp bins:/SYM-GLOBAL-Portable.exe dist/
@@ -26,8 +31,16 @@ jobs:
       - name: Publish release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version || '3.1.69' }}
         run: |
+          cp dist/SYM-GLOBAL-Setup.exe "dist/SYM-GLOBAL-Setup-$VERSION.exe"
+          cp dist/SYM-GLOBAL-Portable.exe "dist/SYM-GLOBAL-Portable-$VERSION.exe"
           if ! gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create latest --repo "$GITHUB_REPOSITORY" --title 'SYM GLOBAL - Derniere version (APK & Windows)' --notes 'Telechargez directement SYM-GLOBAL.apk et les installateurs Windows ci-dessous.'
+            gh release create latest --repo "$GITHUB_REPOSITORY" --title 'SYM GLOBAL - Derniere version (APK & Windows)' --notes 'Telechargez directement SYM-GLOBAL.apk et les installeurs Windows ci-dessous.'
           fi
           gh release upload latest dist/SYM-GLOBAL-Setup.exe dist/SYM-GLOBAL-Portable.exe dist/SYM-GLOBAL.apk --repo "$GITHUB_REPOSITORY" --clobber
+          if ! gh release view "pc-$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "pc-$VERSION" --repo "$GITHUB_REPOSITORY" --title "SYM GLOBAL PC $VERSION" --notes "Caisse POS: recherche partielle insensible a la casse et aux accents (nom, reference, code-barres, categorie) + alignement icone de recherche / bouton effacer. Meme version que APK $VERSION." "dist/SYM-GLOBAL-Setup-$VERSION.exe" "dist/SYM-GLOBAL-Portable-$VERSION.exe"
+          else
+            gh release upload "pc-$VERSION" "dist/SYM-GLOBAL-Setup-$VERSION.exe" "dist/SYM-GLOBAL-Portable-$VERSION.exe" --repo "$GITHUB_REPOSITORY" --clobber
+          fi
